@@ -24,6 +24,12 @@
     <uses-permission android:name="com.google.android.gms.permission.CAR_SPEED" />
     <uses-permission android:name="com.google.android.gms.permission.CAR_FUEL" />
 
+    <!-- Android Auto: a tapped fuel station is handed to Google Maps or Waze, so LionFlow needs to see if they're installed -->
+    <queries>
+        <package android:name="com.google.android.apps.maps" />
+        <package android:name="com.waze" />
+    </queries>
+
     <application
         android:name=".LionFlowApp"
         android:allowBackup="false"

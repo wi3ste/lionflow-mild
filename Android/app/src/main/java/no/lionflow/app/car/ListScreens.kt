@@ -206,7 +206,8 @@ internal class ChargerListScreen(ctx: CarContext, ui: CarUi) : ListScreen(ctx, u
             if (!isFuel && ch.points > 0) bits += tr("${ch.points} points")
             if (bits.isEmpty() && ch.address.isNotBlank()) bits += ch.address
             // A charger can be tapped: that plans the trip there, with the battery left on arrival.
-            ListModel.Row(if (isFuel) null else "c$i", ch.name, bits.joinToString(" · "), if (isFuel) R.drawable.ic_car_fuel else R.drawable.ic_car_charger,
+            // A fuel station can be tapped too: that starts the car's navigation app (Google Maps, Waze) towards it.
+            ListModel.Row(if (isFuel) "f$i" else "c$i", ch.name, bits.joinToString(" · "), if (isFuel) R.drawable.ic_car_fuel else R.drawable.ic_car_charger,
                 lit = !isFuel && ch.maxKw >= 50, end = dist(ch)?.let { carShortDistance(it, s) } ?: "")
         }
         val empty = when {
@@ -220,8 +221,24 @@ internal class ChargerListScreen(ctx: CarContext, ui: CarUi) : ListScreen(ctx, u
     }
 
     override fun picked(key: String) {
-        val (ch, _) = listed.getOrNull(key.removePrefix("c").toIntOrNull() ?: return) ?: return
-        screenManager.push(TripScreen.plan(carContext, ui, Place(ch.name, ch.address, ch.lat, ch.lon)))
+        val (ch, isFuel) = listed.getOrNull(key.drop(1).toIntOrNull() ?: return) ?: return
+        if (isFuel) navigateTo(ch) else screenManager.push(TripScreen.plan(carContext, ui, Place(ch.name, ch.address, ch.lat, ch.lon)))
+    }
+
+    /**
+     * Hands the place to a real navigation app in the car. LionFlow is itself listed as a navigation app (only to get
+     * a drawing surface), so the request names Google Maps or Waze when one is installed, else it would come back here.
+     */
+    private fun navigateTo(ch: Charger) {
+        val geo = String.format(Locale.US, "geo:%.6f,%.6f?q=%.6f,%.6f", ch.lat, ch.lon, ch.lat, ch.lon) + "(" + android.net.Uri.encode(ch.name) + ")"
+        val pm = carContext.packageManager
+        val nav = listOf("com.google.android.apps.maps", "com.waze").firstOrNull { p ->
+            try { pm.getPackageInfo(p, 0); true } catch (_: Exception) { false }
+        }
+        fun intent(pkg: String?) = android.content.Intent(CarContext.ACTION_NAVIGATE, android.net.Uri.parse(geo)).apply { pkg?.let { setPackage(it) } }
+        try { carContext.startCarApp(intent(nav)) } catch (_: Exception) {
+            try { carContext.startCarApp(intent(null)) } catch (_: Exception) { CarHub.say("Couldn't start navigation") }
+        }
     }
 }
 
