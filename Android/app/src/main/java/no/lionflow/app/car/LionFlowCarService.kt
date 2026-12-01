@@ -107,12 +107,31 @@ class MainSession : Session() {
         val ui = ui ?: return
         ui.safe("navigate request") {
             val (place, words) = parseNavigate(intent.data)
+            // LionFlow's own "drive to this fuel station" came back here instead of reaching Google Maps / Waze.
+            if (place != null && CarHub.bouncedHandoff(place.lat, place.lon)) { navigateOnPhone(place); return@safe }
             val sm = carContext.getCarService(androidx.car.app.ScreenManager::class.java)
             when {
                 place != null -> { sm.popToRoot(); sm.push(TripScreen.plan(carContext, ui, place)) }
                 !words.isNullOrBlank() -> { sm.popToRoot(); sm.push(TripSearchScreen(carContext, ui, words)) }
             }
         }
+    }
+
+    /**
+     * Starts navigation in Google Maps (or Waze) on the phone. While Android Auto is connected, a navigation started on
+     * the phone is shown on the car's screen.
+     */
+    private fun navigateOnPhone(place: no.lionflow.app.plan.Place) {
+        val ctx = carContext.applicationContext
+        val ll = String.format(java.util.Locale.US, "%.6f,%.6f", place.lat, place.lon)
+        val tries = listOf(
+            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("google.navigation:q=$ll")).setPackage("com.google.android.apps.maps"),
+            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://waze.com/ul?ll=$ll&navigate=yes")).setPackage("com.waze"),
+        )
+        for (i in tries) {
+            try { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return } catch (_: Exception) { }
+        }
+        CarHub.say("Choose Google Maps as the navigation app in Android Auto")
     }
 
     override fun onNewIntent(intent: Intent) {

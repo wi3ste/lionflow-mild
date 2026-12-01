@@ -82,6 +82,17 @@ object CarHub {
         }
     }
 
+    /**
+     * A place LionFlow just asked the car's navigation app to drive to. Android Auto can send that request back to
+     * LionFlow (it is listed as a navigation app too); this tells such a bounced request apart from a real one.
+     */
+    private var handoffLat = 0.0
+    private var handoffLon = 0.0
+    private var handoffAt = 0L
+    fun handingOff(lat: Double, lon: Double) { handoffLat = lat; handoffLon = lon; handoffAt = System.currentTimeMillis() }
+    fun bouncedHandoff(lat: Double, lon: Double): Boolean =
+        System.currentTimeMillis() - handoffAt < 15_000L && distanceM(lat, lon, handoffLat, handoffLon) < 100
+
     /** Short line about what's happening right now ("Pre-heating — car is waking up"). */
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message

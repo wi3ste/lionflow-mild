@@ -105,9 +105,20 @@ internal class TripScreen private constructor(ctx: CarContext, ui: CarUi, privat
                 CarHub.refresh(carContext, force = true)
             }
         }
+        // Driving there: LionFlow doesn't navigate, so this hands the destination to Google Maps / Waze.
+        val go = destination()?.let { (name, la, lo) -> Btn(title = tr("Navigate")) { carContext.navigateTo(name, la, lo) } }
         // A trip planned here: its choices (route, round trip, battery levels) and saving it, as on the phone.
         val p = planner
-        return if (p != null && p.plan != null) listOf(Btn(R.drawable.ic_car_tune) { screenManager.push(TripOptionsScreen(carContext, p)) }, refresh) else listOf(refresh)
+        val rest = if (p != null && p.plan != null) listOf(Btn(R.drawable.ic_car_tune) { screenManager.push(TripOptionsScreen(carContext, p)) }, refresh) else listOf(refresh)
+        return listOfNotNull(go) + rest
+    }
+
+    /** Where the trip ends: the place picked in the car, or the last point of the saved trip. */
+    private fun destination(): Triple<String, Double, Double>? {
+        dest?.let { return Triple(it.name, it.lat, it.lon) }
+        val r = SavedRoutes.all(carContext).firstOrNull { it.id == savedId } ?: return null
+        if (r.lat.isEmpty() || r.lon.isEmpty()) return null
+        return Triple(r.name, r.lat.last(), r.lon.last())
     }
 
     override fun tapped(key: String) { if (key == TripPaint.RETRY) planner?.go() }
