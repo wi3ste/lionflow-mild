@@ -206,21 +206,16 @@ object OsmChargers {
 
     class BusyException : Exception("The free charger servers are busy right now")
 
+    /**
+     * Places of one kind near a point. Goes through [raw]: the servers are checked first and asked side by side, and
+     * it gives up after about 45 s, instead of asking one slow server after the other for minutes.
+     */
     suspend fun near(lat: Double, lon: Double, radiusM: Int = 12000, limit: Int = 80, amenity: String = "charging_station"): List<Charger> {
-        var last: Exception? = null
-        for (url in ENDPOINTS) {
-            try {
-                return query(url, lat, lon, radiusM, limit, amenity)
-            } catch (e: ApiException) {
-                last = e
-                // Only a malformed query fails the same everywhere; a server that refuses us (403/406…) or is busy
-                // must not stop the others from being asked.
-                if (e.code == 400) throw e
-            } catch (e: java.io.IOException) {
-                last = e
-            }
-        }
-        throw if (last is ApiException || last == null) BusyException() else last
+        val q = "[out:json][timeout:25];(" +
+            "node[\"amenity\"=\"$amenity\"](around:$radiusM,$lat,$lon);" +
+            "way[\"amenity\"=\"$amenity\"](around:$radiusM,$lat,$lon);" +
+            ");out center $limit;"
+        return parse(raw(q), amenity)
     }
 
     /**
@@ -277,20 +272,8 @@ object OsmChargers {
         }
     }
 
-    private suspend fun query(endpoint: String, lat: Double, lon: Double, radiusM: Int, limit: Int, amenity: String): List<Charger> {
-        val q = "[out:json][timeout:25];(" +
-            "node[\"amenity\"=\"$amenity\"](around:$radiusM,$lat,$lon);" +
-            "way[\"amenity\"=\"$amenity\"](around:$radiusM,$lat,$lon);" +
-            ");out center $limit;"
-        // Same User-Agent as the trip planner's Overpass searches: the public servers ask to know who is asking.
-        val req = Request.Builder().url(endpoint)
-            .header("User-Agent", Http.CONTACT_AGENT)
-            .post(okhttp3.FormBody.Builder().add("data", q).build())
-            .build()
-        val j = Http.json(req) as? JSONObject ?: return emptyList()
+    private fun parse(j: JSONObject, amenity: String): List<Charger> {
         val els = j.optJSONArray("elements") ?: return emptyList()
-        // A server that ran out of time answers "OK" with a remark and no data: ask the next one rather than show nothing.
-        if (els.length() == 0 && j.optString("remark").isNotBlank()) throw java.io.IOException("server gave up")
         return els.objects().mapNotNull { e ->
             val la = if (e.has("lat")) e.optDouble("lat") else e.optJSONObject("center")?.optDouble("lat") ?: return@mapNotNull null
             val lo = if (e.has("lon")) e.optDouble("lon") else e.optJSONObject("center")?.optDouble("lon") ?: return@mapNotNull null
