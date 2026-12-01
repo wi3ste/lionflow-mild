@@ -106,7 +106,8 @@ internal class TripScreen private constructor(ctx: CarContext, ui: CarUi, privat
             }
         }
         // Driving there: LionFlow doesn't navigate, so this hands the destination to Google Maps / Waze.
-        val go = destination()?.let { (name, la, lo) -> Btn(title = tr("Navigate")) { carContext.navigateTo(name, la, lo) } }
+        // An icon, not a text: Android Auto turns down a text button in this strip, and it would be left out.
+        val go = destination()?.let { (name, la, lo) -> Btn(R.drawable.ic_car_navigate) { carContext.navigateTo(name, la, lo) } }
         // A trip planned here: its choices (route, round trip, battery levels) and saving it, as on the phone.
         val p = planner
         val rest = if (p != null && p.plan != null) listOf(Btn(R.drawable.ic_car_tune) { screenManager.push(TripOptionsScreen(carContext, p)) }, refresh) else listOf(refresh)
