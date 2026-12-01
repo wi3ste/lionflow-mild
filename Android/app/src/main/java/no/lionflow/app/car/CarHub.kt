@@ -50,20 +50,35 @@ object CarHub {
     private var fuelAt = 0L
     private var fuelLat = 0.0
     private var fuelLon = 0.0
+    private var fuelBusy = false
+
+    /** True while chargers or fuel stations are being looked up, so the list can say "Loading…" only then. */
+    private val _placesLoading = MutableStateFlow(false)
+    val placesLoading: StateFlow<Boolean> = _placesLoading
+    /** Why the last look-up of chargers or fuel stations brought nothing (busy servers, none nearby); null when it worked. */
+    private val _placesProblem = MutableStateFlow<String?>(null)
+    val placesProblem: StateFlow<String?> = _placesProblem
+    private fun updatePlacesLoading() { _placesLoading.value = chargersBusy || fuelBusy }
 
     fun loadFuel(ctx: Context, lat: Double, lon: Double) {
         val now = System.currentTimeMillis()
+        if (fuelBusy) return
         if (_fuel.value.isNotEmpty() && now - fuelAt < 6 * 3600_000L && distanceM(lat, lon, fuelLat, fuelLon) < 3000) return
+        fuelBusy = true; updatePlacesLoading(); _placesProblem.value = null
         scope.launch {
             try {
                 val list = OsmChargers.near(lat, lon, 15000, 60, "fuel")
                 if (list.isNotEmpty()) {
                     _fuel.value = list.withDistance(lat, lon)
                     fuelAt = System.currentTimeMillis(); fuelLat = lat; fuelLon = lon
+                } else if (_fuel.value.isEmpty()) _placesProblem.value = "No fuel stations found nearby"
+            } catch (e: Exception) {
+                diag = "fuel: ${Http.describe(e)}".take(120)
+                if (_fuel.value.isEmpty()) {
+                    _placesProblem.value = "Fuel station servers are busy"
+                    say("Fuel station servers are busy — try again in a minute")
                 }
-            } catch (_: Exception) {
-                if (_fuel.value.isEmpty()) say("Fuel station servers are busy — try again in a minute")
-            }
+            } finally { fuelBusy = false; updatePlacesLoading() }
         }
     }
 
@@ -104,7 +119,7 @@ object CarHub {
     fun switchCar(ctx: Context, e: no.lionflow.app.model.Garage.Entry) {
         no.lionflow.app.model.Garage.activate(app(ctx), e)
         _status.value = null; _chargers.value = emptyList(); _fuel.value = emptyList(); _trips.value = null
-        fuelAt = 0L; lastRefresh = 0L; tripsLoadedAt = 0L
+        _placesProblem.value = null; fuelAt = 0L; lastRefresh = 0L; tripsLoadedAt = 0L
         refresh(ctx, force = true); loadTrips(ctx, force = true)
     }
 
@@ -248,7 +263,7 @@ object CarHub {
         val src = app.settings.value.chargerSource
         val key = no.lionflow.app.BuildConfig.NOBIL_KEY
         val file = cacheFile(ctx)
-        chargersBusy = true
+        chargersBusy = true; updatePlacesLoading(); _placesProblem.value = null
         scope.launch {
             try {
                 // The kept list is read off the main thread: it can be a big file.
@@ -264,15 +279,20 @@ object CarHub {
                     if (System.currentTimeMillis() - kept.second < 6 * 3600_000L) return@launch
                 }
                 val list = if (src == "nobil" && key.isNotEmpty()) NobilApi.near(key, lat, lon) else OsmChargers.near(lat, lon)
+                if (list.isEmpty() && _chargers.value.isEmpty()) _placesProblem.value = "No chargers found nearby"
                 if (list.isNotEmpty()) {
                     _chargers.value = list.withDistance(lat, lon)
                     val text = JSONObject().put("src", src).put("lat", lat).put("lon", lon).put("time", System.currentTimeMillis())
                         .put("items", JSONArray(list.map { it.toJson() })).toString()
                     kotlinx.coroutines.withContext(Dispatchers.IO) { try { file.writeText(text) } catch (_: Exception) { } }
                 }
-            } catch (_: Exception) {
-                if (_chargers.value.isEmpty()) say("Charger servers are busy — try again in a minute")
-            } finally { chargersBusy = false }
+            } catch (e: Exception) {
+                diag = "chargers: ${Http.describe(e)}".take(120)
+                if (_chargers.value.isEmpty()) {
+                    _placesProblem.value = "Charger servers are busy"
+                    say("Charger servers are busy — try again in a minute")
+                }
+            } finally { chargersBusy = false; updatePlacesLoading() }
         }
     }
 

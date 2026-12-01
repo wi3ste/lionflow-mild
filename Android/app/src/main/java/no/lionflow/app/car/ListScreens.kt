@@ -142,9 +142,19 @@ internal class ChargerListScreen(ctx: CarContext, ui: CarUi) : ListScreen(ctx, u
     init {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch { combine(CarHub.chargers, CarHub.fuel, CarHub.status) { _, _, _ -> Unit }.collect { changed() } }
+                launch { combine(CarHub.chargers, CarHub.fuel, CarHub.placesLoading, CarHub.placesProblem) { _, _, _, _ -> Unit }.collect { changed() } }
+                // The car's status (and so its position) often arrives after the list opened: look up then.
+                launch { CarHub.status.collect { if (loadedAt == null) load(); changed() } }
                 // Distances follow the car while the list shows; far from where the list was made, it is made again.
-                launch { while (true) { kotlinx.coroutines.delay(5_000L); ui.guard.update(); if (movedFar()) load(); changed() } }
+                // While nothing could be listed yet (no position, busy servers), it keeps trying every 30 s.
+                launch {
+                    while (true) {
+                        kotlinx.coroutines.delay(5_000L); ui.guard.update()
+                        val stuck = loadedAt == null || (nothingListed() && !CarHub.placesLoading.value && System.currentTimeMillis() - triedAt > 30_000L)
+                        if (stuck || movedFar()) load()
+                        changed()
+                    }
+                }
             }
         }
     }
@@ -159,6 +169,12 @@ internal class ChargerListScreen(ctx: CarContext, ui: CarUi) : ListScreen(ctx, u
         return (st.lat ?: return null) to (st.lon ?: return null)
     }
     private var loadedAt: Pair<Double, Double>? = null
+    private var triedAt = 0L
+
+    private fun nothingListed(): Boolean {
+        val type = CarHub.status.value?.energyType ?: return true
+        return (type == "Fuel" || CarHub.chargers.value.isEmpty()) && (type == "Electric" || CarHub.fuel.value.isEmpty())
+    }
 
     private fun movedFar(): Boolean {
         val a = loadedAt ?: return false; val b = here() ?: return false
@@ -168,7 +184,7 @@ internal class ChargerListScreen(ctx: CarContext, ui: CarUi) : ListScreen(ctx, u
     private fun load() {
         val st = CarHub.status.value ?: return
         val (la, lo) = here() ?: return
-        loadedAt = la to lo
+        loadedAt = la to lo; triedAt = System.currentTimeMillis()
         if (st.energyType != "Fuel") CarHub.loadChargers(carContext, la, lo)
         if (st.energyType != "Electric") CarHub.loadFuel(carContext, la, lo)
     }
@@ -196,6 +212,8 @@ internal class ChargerListScreen(ctx: CarContext, ui: CarUi) : ListScreen(ctx, u
         val empty = when {
             st == null -> tr("Getting the car's status…")
             here == null -> tr("The car hasn't shared its position")
+            CarHub.placesLoading.value -> tr("Loading…")
+            CarHub.placesProblem.value != null -> tr(CarHub.placesProblem.value!!) + " — " + tr("tap ↻ to try again")
             else -> tr("Loading…")
         }
         return ListModel(title, null, rows = rows, empty = empty)

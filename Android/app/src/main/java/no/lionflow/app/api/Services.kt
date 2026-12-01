@@ -213,7 +213,9 @@ object OsmChargers {
                 return query(url, lat, lon, radiusM, limit, amenity)
             } catch (e: ApiException) {
                 last = e
-                if (e.code != 429 && e.code < 500) throw e
+                // Only a malformed query fails the same everywhere; a server that refuses us (403/406…) or is busy
+                // must not stop the others from being asked.
+                if (e.code == 400) throw e
             } catch (e: java.io.IOException) {
                 last = e
             }
@@ -280,12 +282,15 @@ object OsmChargers {
             "node[\"amenity\"=\"$amenity\"](around:$radiusM,$lat,$lon);" +
             "way[\"amenity\"=\"$amenity\"](around:$radiusM,$lat,$lon);" +
             ");out center $limit;"
+        // Same User-Agent as the trip planner's Overpass searches: the public servers ask to know who is asking.
         val req = Request.Builder().url(endpoint)
-            .header("User-Agent", Http.USER_AGENT)
+            .header("User-Agent", Http.CONTACT_AGENT)
             .post(okhttp3.FormBody.Builder().add("data", q).build())
             .build()
         val j = Http.json(req) as? JSONObject ?: return emptyList()
         val els = j.optJSONArray("elements") ?: return emptyList()
+        // A server that ran out of time answers "OK" with a remark and no data: ask the next one rather than show nothing.
+        if (els.length() == 0 && j.optString("remark").isNotBlank()) throw java.io.IOException("server gave up")
         return els.objects().mapNotNull { e ->
             val la = if (e.has("lat")) e.optDouble("lat") else e.optJSONObject("center")?.optDouble("lat") ?: return@mapNotNull null
             val lo = if (e.has("lon")) e.optDouble("lon") else e.optJSONObject("center")?.optDouble("lon") ?: return@mapNotNull null
