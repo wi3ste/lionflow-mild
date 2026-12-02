@@ -1,0 +1,27 @@
+Test Case '-[LionFlowTour.TourTests test01EveryTabOfTheElectricCar]' passed (238.934 seconds).
+Test Case '-[LionFlowTour.TourTests test02TheBarAtTheBottomOpensEveryTab]' passed (67.888 seconds).
+Test Case '-[LionFlowTour.TourTests test03CommandsChangeTheSampleCar]' passed (54.342 seconds).
+Test Case '-[LionFlowTour.TourTests test04SheetsAndEditorsOpen]' passed (437.014 seconds).
+Test Case '-[LionFlowTour.TourTests test05FuelCarAndHybrid]' passed (125.636 seconds).
+Test Case '-[LionFlowTour.TourTests test06LightColoursAndNorwegian]' passed (108.511 seconds).
+Test Case '-[LionFlowTour.TourTests test07FirstScreensAndStartingTheDemo]' passed (84.551 seconds).
+Test Case '-[LionFlowTour.TourTests test08NothingShowsThroughTheClock]' passed (176.234 seconds).
+/Users/runner/work/lionflow-mild/lionflow-mild/iOS/UITests/TourTests.swift:158: error: -[LionFlowTour.TourTests test09PullingHomeDownReadsTheCarAgain] : XCTAssertEqual failed: ("Optional("On")") is not equal to ("Optional("Off")") - the switch "Auto-refresh when open" did not change
+/Users/runner/work/lionflow-mild/lionflow-mild/iOS/UITests/TourTests.swift:435: error: -[LionFlowTour.TourTests test09PullingHomeDownReadsTheCarAgain] : failed - the sample car's report never got old: nothing to tell a pull by
+Test Case '-[LionFlowTour.TourTests test09PullingHomeDownReadsTheCarAgain]' failed (178.247 seconds).
+Test Case '-[LionFlowTour.TourTests test09PullingHomeDownReadsTheCarAgain]' passed (135.416 seconds).
+Test Case '-[LionFlowTour.TourTests test10PullingAnotherTabDownReadsTheCarAgain]' passed (134.623 seconds).
+Test Case '-[LionFlowTour.TourTests test12UpdateAndSignatureNotes]' passed (62.629 seconds).
+	 Executed 12 tests, with 2 failures (0 unexpected) in 1804.025 (1804.045) seconds
+	 Executed 12 tests, with 2 failures (0 unexpected) in 1804.025 (1804.048) seconds
+	 Executed 12 tests, with 2 failures (0 unexpected) in 1804.025 (1804.051) seconds
+Test Case '-[LionFlowTour.TourTests test01EveryTabOfTheElectricCar]' passed (234.379 seconds).
+Test Case '-[LionFlowTour.TourTests test03CommandsChangeTheSampleCar]' passed (76.334 seconds).
+Test Case '-[LionFlowTour.TourTests test04SheetsAndEditorsOpen]' passed (421.896 seconds).
+Test Case '-[LionFlowTour.TourTests test08NothingShowsThroughTheClock]' passed (198.883 seconds).
+Test Case '-[LionFlowTour.TourTests test09PullingHomeDownReadsTheCarAgain]' passed (124.794 seconds).
+Test Case '-[LionFlowTour.TourTests test12UpdateAndSignatureNotes]' passed (59.190 seconds).
+	 Executed 6 tests, with 0 failures (0 unexpected) in 1115.476 (1115.498) seconds
+	 Executed 6 tests, with 0 failures (0 unexpected) in 1115.476 (1115.500) seconds
+	 Executed 6 tests, with 0 failures (0 unexpected) in 1115.476 (1115.501) seconds
+Home fits on this screen without scrolling: nothing can pass behind the clock there
